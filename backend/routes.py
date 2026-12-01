@@ -183,3 +183,4 @@ def api_speak():
 
     speak_text(text)
     return jsonify({"ok": True, "queued": text})
+    
