@@ -1,5 +1,5 @@
 // ---------- Backend Tunnel Configuration ----------
-const BACKEND_URL = "https://sink-hoped-louisiana-attract.trycloudflare.com";
+const BACKEND_URL = "https://amend-releases-modify-passing.trycloudflare.com";
 
 // ---------- Simple page router ----------
 const pages = ["home", "colorassist", "ishihara", "about"];
