@@ -1,5 +1,5 @@
 // ---------- Backend Tunnel Configuration ----------
-const BACKEND_URL = "https://tired-points-dress.loca.lt";
+const BACKEND_URL = "https://jackal-fondue-had.ngrok-free.dev";
 
 // ---------- Simple page router ----------
 const pages = ["home", "colorassist", "ishihara", "about"];
@@ -117,7 +117,10 @@ async function sendToDaltonAI(userPrompt) {
   try {
     const res = await fetch(`${BACKEND_URL}/api/chat`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "ngrok-skip-browser-warning": "true"
+      },
       body: JSON.stringify({
         prompt: userPrompt,
         include_image: true,
@@ -141,7 +144,7 @@ async function sendToDaltonAI(userPrompt) {
     }
   } catch (err) {
     console.error("AI Chat Error:", err);
-    aiBubble.innerText = "Tunnel connection dropped — check that cloudflared is still running and matches BACKEND_URL.";
+    aiBubble.innerText = "Tunnel connection dropped — check that ngrok is still running and matches BACKEND_URL.";
   }
 
   chatHistory.scrollTop = chatHistory.scrollHeight;
