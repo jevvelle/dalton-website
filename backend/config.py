@@ -26,7 +26,7 @@ class Config:
     GEMINI_API_KEY = os.getenv("GEMINI_API_KEY") 
 
     # --- ESP32-CAM / Dalton robot camera ---
-    ESP32_STREAM_URL = os.getenv("ESP32_STREAM_URL", "http://10.76.45.60/")
+    ESP32_STREAM_URL = os.getenv("ESP32_STREAM_URL", "http://10.42.83.60/")
 
     # How long (seconds) to wait between reconnection attempts if the
     # ESP32-CAM stream drops or was never reachable.
