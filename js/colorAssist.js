@@ -58,38 +58,78 @@ window.onImageUploaded = function (target, img) {
   if (typeof LocalIsolation !== "undefined") LocalIsolation.setImage(img);
 };
 
-// ---------- Shared Dalton ESP32-CAM feed (unprocessed) ----------
+// ---------- Shared Dalton ESP32-CAM feed (low-latency /snapshot poller) ----------
 const DaltonCam = {
   img: null,
   started: false,
   connected: false,
+  polling: false,
+  _lastObjectUrl: null,
   readyCallbacks: [],
   statusCallbacks: [],
 
   ensure() {
     if (this.img) return this.img;
     this.img = document.createElement("img");
-    this.img.crossOrigin = "anonymous";
     this.img.style.display = "none";
-    this.img.onload = () => {
-      this.connected = true;
-      this._notifyStatus(true);
-      this._flushReady();
-    };
-    this.img.onerror = () => {
-      this.connected = false;
-      this._notifyStatus(false);
-    };
     document.body.appendChild(this.img);
     return this.img;
   },
 
   start() {
     this.ensure();
-    if (this.started && this.connected) return;
+    if (this.polling) return;
     this.started = true;
+    this.polling = true;
+    this._pollLoop();
+  },
+
+  stop() {
+    this.polling = false;
+    this.started = false;
+  },
+
+  async _pollLoop() {
     const baseUrl = typeof BACKEND_URL !== "undefined" ? BACKEND_URL : "";
-    this.img.src = `${baseUrl}/video_feed_raw?t=${Date.now()}`;
+    while (this.polling) {
+      const t0 = performance.now();
+      try {
+        const res = await fetch(`${baseUrl}/snapshot?t=${Date.now()}`, {
+          headers: { "ngrok-skip-browser-warning": "true" },
+          cache: "no-store",
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const blob = await res.blob();
+        const objUrl = URL.createObjectURL(blob);
+
+        await new Promise((resolve, reject) => {
+          this.img.onload = () => resolve();
+          this.img.onerror = (e) => reject(e);
+          this.img.src = objUrl;
+        });
+
+        if (this._lastObjectUrl) URL.revokeObjectURL(this._lastObjectUrl);
+        this._lastObjectUrl = objUrl;
+
+        if (!this.connected) {
+          this.connected = true;
+          this._notifyStatus(true);
+        }
+        this._flushReady();
+      } catch (err) {
+        if (this.connected || this.readyCallbacks.length > 0) {
+          this.connected = false;
+          this._notifyStatus(false);
+        }
+        await new Promise((r) => setTimeout(r, 800));
+        continue;
+      }
+
+      // Pace to ~12 FPS (80ms per frame) so tunnel never backs up
+      const elapsed = performance.now() - t0;
+      const wait = Math.max(10, 80 - elapsed);
+      await new Promise((r) => setTimeout(r, wait));
+    }
   },
 
   getImage() {
@@ -282,6 +322,7 @@ const AIAssist = {
       btn.classList.add("primary");
     }
     if (this.liveMode === "dalton") {
+      DaltonCam.stop();
       document.getElementById("ai-dalton-btn").textContent = "Dalton's Camera";
     }
     if (this.liveMode) {
@@ -416,6 +457,7 @@ const Picker = {
     if (this.rafId) cancelAnimationFrame(this.rafId);
     this.rafId = null;
     if (this.liveMode === "dalton") {
+      DaltonCam.stop();
       document.getElementById("pick-dalton-btn").textContent = "Dalton's Camera";
     }
     this.liveMode = null;
