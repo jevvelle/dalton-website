@@ -1,5 +1,5 @@
 // ---------- Backend Tunnel Configuration ----------
-const BACKEND_URL = "https://shiny-hands-vanish.loca.lt";
+const BACKEND_URL = "https://tired-points-dress.loca.lt";
 
 // ---------- Simple page router ----------
 const pages = ["home", "colorassist", "ishihara", "about"];
