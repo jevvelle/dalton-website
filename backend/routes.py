@@ -5,6 +5,7 @@ Endpoints:
     GET  /video_feed      -> MJPEG stream, processed per the active color mode
     GET  /video_feed_raw  -> MJPEG stream, always unprocessed (true colors) —
                              used by AI Color Assist and the Color Picker
+    GET  /snapshot        -> Single latest unprocessed JPEG frame (fast, tunnel-friendly)
     POST /set_color       -> {"color": "<red|yellow|green|blue|orange|purple|normal>"}
     GET  /status          -> camera connection + active color mode
 
@@ -56,7 +57,7 @@ def _generate_frames(apply_isolation=True):
             if apply_isolation:
                 frame = isolate_color(frame, state["color"])
 
-        ok, buffer = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, Config.JPEG_QUALITY])
+        ok, buffer = cv2.imencode(".jpg", frame, [int(cv2.IMWRITE_JPEG_QUALITY), Config.JPEG_QUALITY])
         if not ok:
             time.sleep(Config.FRAME_INTERVAL)
             continue
@@ -88,6 +89,33 @@ def video_feed_raw():
         _generate_frames(apply_isolation=False),
         mimetype="multipart/x-mixed-replace; boundary=frame",
     )
+    resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    resp.headers["X-Accel-Buffering"] = "no"
+    return resp
+
+
+@bp.route("/snapshot")
+def snapshot():
+    """Returns the single latest raw JPEG frame — avoids ngrok MJPEG buffering
+    and allows fetch() requests with custom ngrok headers from GitHub Pages.
+    """
+    frame = camera.get_frame()
+    if frame is None:
+        frame = _status_frame(
+            "Waiting for Dalton's camera..."
+            if camera.is_connected()
+            else "Dalton's camera is disconnected. Check the ESP32-CAM and stream URL."
+        )
+    else:
+        h, w = frame.shape[:2]
+        if w > 480:
+            frame = cv2.resize(frame, (480, int(480 * h / w)))
+
+    ok, buffer = cv2.imencode(".jpg", frame, [int(cv2.IMWRITE_JPEG_QUALITY), 65])
+    if not ok:
+        return ("Frame encode error", 500)
+
+    resp = Response(buffer.tobytes(), mimetype="image/jpeg")
     resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
     resp.headers["X-Accel-Buffering"] = "no"
     return resp
@@ -183,4 +211,3 @@ def api_speak():
 
     speak_text(text)
     return jsonify({"ok": True, "queued": text})
-    

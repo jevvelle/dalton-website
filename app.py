@@ -7,6 +7,7 @@ GitHub Pages frontend can also connect over a public HTTPS tunnel.
 
 Run with:
     python app.py
+    ngrok http --url=jackal-fondue-had.ngrok-free.dev 5000
 """
 
 import os
